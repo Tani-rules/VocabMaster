@@ -188,11 +188,45 @@ function initTokenClient() {
     callback: async (tokenResponse) => {
       if (tokenResponse.error) { console.error('Auth error:', tokenResponse); syncStatus = 'offline'; render(); return; }
       accessToken = tokenResponse.access_token;
+      // 토큰 만료 시간 저장 (기본 3600초)
+      const expiresIn = tokenResponse.expires_in || 3600;
+      const expiresAt = Date.now() + expiresIn * 1000;
+      try {
+        sessionStorage.setItem('gtoken', accessToken);
+        sessionStorage.setItem('gtoken_expires', expiresAt.toString());
+      } catch(e) {}
       syncStatus = 'online';
       render();
       await loadAllFromDrive();
+      // 만료 전 자동 갱신 (만료 5분 전)
+      scheduleTokenRefresh(expiresIn);
     },
   });
+}
+
+function scheduleTokenRefresh(expiresInSec) {
+  const refreshIn = Math.max((expiresInSec - 300) * 1000, 60000);
+  setTimeout(() => {
+    if (accessToken) gisTokenClient.requestAccessToken({ prompt: '' });
+  }, refreshIn);
+}
+
+function tryRestoreSession() {
+  try {
+    const saved = sessionStorage.getItem('gtoken');
+    const expires = sessionStorage.getItem('gtoken_expires');
+    if (saved && expires && Date.now() < parseInt(expires)) {
+      accessToken = saved;
+      syncStatus = 'online';
+      render();
+      loadAllFromDrive();
+      // 남은 시간으로 자동 갱신 예약
+      const remaining = Math.floor((parseInt(expires) - Date.now()) / 1000);
+      scheduleTokenRefresh(remaining);
+      return true;
+    }
+  } catch(e) {}
+  return false;
 }
 
 function googleSignIn() {
@@ -203,6 +237,7 @@ function googleSignIn() {
 function googleSignOut() {
   if (accessToken) google.accounts.oauth2.revoke(accessToken);
   accessToken = null; syncStatus = 'offline'; driveFolderId = null; wordbooks = [];
+  try { sessionStorage.removeItem('gtoken'); sessionStorage.removeItem('gtoken_expires'); } catch(e) {}
   render();
 }
 
@@ -1065,6 +1100,10 @@ async function init() {
   try {
     await loadGoogleScripts();
     initTokenClient();
+    // 이전 세션 토큰 복원 시도
+    if (!tryRestoreSession()) {
+      render(); // 로그인 필요 화면
+    }
   } catch (e) { console.warn('Google scripts load failed:', e); }
 }
 init();
