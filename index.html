@@ -22,12 +22,12 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
-* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:text; user-select:text; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
   background: var(--bg); color: var(--text); min-height:100dvh; overflow-x:hidden;
 }
-button { font-family:inherit; cursor:pointer; border:none; background:none; }
+button { font-family:inherit; cursor:pointer; border:none; background:none; -webkit-user-select:none; user-select:none; }
 input, textarea { font-family:inherit; font-size:16px; }
 
 #app { min-height:100dvh; display:flex; flex-direction:column; }
@@ -192,8 +192,8 @@ function initTokenClient() {
       const expiresIn = tokenResponse.expires_in || 3600;
       const expiresAt = Date.now() + expiresIn * 1000;
       try {
-        sessionStorage.setItem('gtoken', accessToken);
-        sessionStorage.setItem('gtoken_expires', expiresAt.toString());
+        localStorage.setItem('gtoken', accessToken);
+        localStorage.setItem('gtoken_expires', expiresAt.toString());
       } catch(e) {}
       syncStatus = 'online';
       render();
@@ -213,8 +213,8 @@ function scheduleTokenRefresh(expiresInSec) {
 
 function tryRestoreSession() {
   try {
-    const saved = sessionStorage.getItem('gtoken');
-    const expires = sessionStorage.getItem('gtoken_expires');
+    const saved = localStorage.getItem('gtoken');
+    const expires = localStorage.getItem('gtoken_expires');
     if (saved && expires && Date.now() < parseInt(expires)) {
       accessToken = saved;
       syncStatus = 'online';
@@ -237,7 +237,7 @@ function googleSignIn() {
 function googleSignOut() {
   if (accessToken) google.accounts.oauth2.revoke(accessToken);
   accessToken = null; syncStatus = 'offline'; driveFolderId = null; wordbooks = [];
-  try { sessionStorage.removeItem('gtoken'); sessionStorage.removeItem('gtoken_expires'); } catch(e) {}
+  try { localStorage.removeItem('gtoken'); localStorage.removeItem('gtoken_expires'); } catch(e) {}
   render();
 }
 
@@ -486,7 +486,7 @@ const POS_LIST = [
 function posName(tag) { return POS_LIST.find(p => p.tag === tag)?.name || tag; }
 
 // ===== Router & State =====
-let state = { page: 'wordbooks', stack: [], modal: null };
+let state = { page: 'quiz', stack: [], modal: null };
 const app = document.getElementById('app');
 
 function navigate(page, params={}) {
@@ -804,6 +804,12 @@ function renderQuizStart() {
     html += `<div class="page"><div class="empty-state"><div class="icon">📖</div>
       <div class="title">단어장이 없습니다</div></div></div>`;
   } else {
+    // 기본 선택: 단어장이 있고 아무것도 선택 안 되어 있으면 마지막 단어장 선택
+    if (wordbooks.length > 0 && !state.params?.selectedFileId) {
+      if (!state.params) state.params = {};
+      state.params.selectedFileId = wordbooks[wordbooks.length - 1].fileId;
+    }
+
     html += `<div class="page"><div class="list-section">
       <div class="list-section-header">학습할 단어장 선택</div><div class="list-card">`;
     for (const wb of wordbooks) {
