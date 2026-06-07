@@ -797,9 +797,11 @@ async function saveWordForm(fileId, wordIdx) {
 function renderQuizStart() {
   let html = `<div class="nav-bar"><div style="width:44px"></div><h1>학습</h1><div style="width:44px"></div></div>`;
 
+  html += renderSyncBar();
+
   if (!accessToken) {
     html += `<div class="page"><div class="empty-state"><div class="icon">🔑</div>
-      <div class="title">Google 로그인이 필요합니다</div></div></div>`;
+      <div class="title">Google 로그인이 필요합니다</div><div class="desc">상단의 Google 로그인 버튼을 눌러주세요</div></div></div>`;
   } else if (wordbooks.length === 0) {
     html += `<div class="page"><div class="empty-state"><div class="icon">📖</div>
       <div class="title">단어장이 없습니다</div></div></div>`;
